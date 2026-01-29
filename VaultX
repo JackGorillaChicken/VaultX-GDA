@@ -1,0 +1,1074 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Search,
+  SlidersHorizontal,
+  ChevronDown,
+  BadgeCheck,
+  Flame,
+  Sparkles,
+  ShieldCheck,
+  ArrowUpRight,
+  LayoutGrid,
+  List,
+  Sun,
+  Moon,
+  X,
+} from "lucide-react";
+
+// shadcn/ui
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
+import { Slider } from "@/components/ui/slider";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+/**
+ * VaultX CDA — StockX-inspired marketplace UI.
+ * Buttons now do real UI actions (dialogs + filter navigation).
+ *
+ * NOTE: This is still a front-end mock. Hook the handlers to your backend
+ * (auth, checkout, listings) when you’re ready.
+ */
+
+const BRANDS = [
+  "Supreme",
+  "Nike",
+  "Jordan",
+  "New Balance",
+  "BAPE",
+  "Louis Vuitton",
+  "Chrome Hearts",
+  "YoungLA",
+  "Rolex",
+  "Cartier",
+  "Audemars Piguet",
+];
+
+const COLLECTIONS = [
+  { key: "all", label: "All" },
+  { key: "sneakers", label: "Sneakers" },
+  { key: "streetwear", label: "Streetwear" },
+  { key: "accessories", label: "Accessories" },
+  { key: "jewelry", label: "Jewelry" },
+  { key: "watches", label: "Watches" },
+  { key: "collabs", label: "Limited / Collabs" },
+] as const;
+
+type CollectionKey = (typeof COLLECTIONS)[number]["key"];
+
+// Demo catalog (replace with your products)
+const PRODUCTS = [
+  {
+    id: "sp-001",
+    brand: "Supreme",
+    title: "Box Logo Hoodie",
+    category: "streetwear",
+    tags: ["hot", "verified"],
+    price: 428,
+    retail: 168,
+    trend: 12,
+    condition: "New",
+    size: "L",
+  },
+  {
+    id: "nk-001",
+    brand: "Nike",
+    title: "Air Force 1 × Off-White",
+    category: "collabs",
+    tags: ["collab", "verified"],
+    price: 1195,
+    retail: 150,
+    trend: 8,
+    condition: "New",
+    size: "US 10",
+  },
+  {
+    id: "jd-001",
+    brand: "Jordan",
+    title: "Air Jordan 1 Retro High OG",
+    category: "sneakers",
+    tags: ["hot", "verified"],
+    price: 515,
+    retail: 180,
+    trend: 6,
+    condition: "New",
+    size: "US 9",
+  },
+  {
+    id: "nb-001",
+    brand: "New Balance",
+    title: "990v6 × Aimé Leon Dore",
+    category: "collabs",
+    tags: ["collab", "verified"],
+    price: 425,
+    retail: 220,
+    trend: 10,
+    condition: "New",
+    size: "US 9.5",
+  },
+  {
+    id: "bp-001",
+    brand: "BAPE",
+    title: "Shark Full Zip Hoodie",
+    category: "streetwear",
+    tags: ["hot"],
+    price: 395,
+    retail: 330,
+    trend: 5,
+    condition: "New",
+    size: "M",
+  },
+  {
+    id: "lv-001",
+    brand: "Louis Vuitton",
+    title: "LV Initiales Reversible Belt",
+    category: "accessories",
+    tags: ["verified"],
+    price: 585,
+    retail: 575,
+    trend: 2,
+    condition: "New",
+    size: "95 cm",
+  },
+  {
+    id: "ch-001",
+    brand: "Chrome Hearts",
+    title: "CH Cross Pendant (Silver)",
+    category: "jewelry",
+    tags: ["verified", "rare"],
+    price: 1650,
+    retail: 0,
+    trend: 9,
+    condition: "Excellent",
+    size: "OS",
+  },
+  {
+    id: "yl-001",
+    brand: "YoungLA",
+    title: "Graphic Oversized Tee",
+    category: "streetwear",
+    tags: ["value"],
+    price: 49,
+    retail: 38,
+    trend: 3,
+    condition: "New",
+    size: "L",
+  },
+  {
+    id: "rx-001",
+    brand: "Rolex",
+    title: "Submariner Date (Pre-Owned)",
+    category: "watches",
+    tags: ["verified", "rare"],
+    price: 13950,
+    retail: 0,
+    trend: 4,
+    condition: "Very Good",
+    size: "40mm",
+  },
+  {
+    id: "ct-001",
+    brand: "Cartier",
+    title: "Tank Must (Pre-Owned)",
+    category: "watches",
+    tags: ["verified"],
+    price: 2850,
+    retail: 0,
+    trend: 3,
+    condition: "Very Good",
+    size: "Small",
+  },
+  {
+    id: "ap-001",
+    brand: "Audemars Piguet",
+    title: "Royal Oak 15500 (Pre-Owned)",
+    category: "watches",
+    tags: ["verified", "rare"],
+    price: 39900,
+    retail: 0,
+    trend: 7,
+    condition: "Excellent",
+    size: "41mm",
+  },
+] as const;
+
+type Product = (typeof PRODUCTS)[number];
+
+function cn(...classes: Array<string | false | null | undefined>) {
+  return classes.filter(Boolean).join(" ");
+}
+
+function formatMoney(n: number) {
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(n);
+}
+
+type Tag = "verified" | "hot" | "collab" | "rare" | "value" | string;
+
+function tagMeta(tag: Tag) {
+  switch (tag) {
+    case "verified":
+      return { label: "Verified", icon: ShieldCheck };
+    case "hot":
+      return { label: "Hot", icon: Flame };
+    case "collab":
+      return { label: "Collab", icon: Sparkles };
+    case "rare":
+      return { label: "Rare", icon: BadgeCheck };
+    case "value":
+      return { label: "Value", icon: ArrowUpRight };
+    default:
+      return { label: String(tag), icon: BadgeCheck };
+  }
+}
+
+const SORTS = [
+  { key: "trending", label: "Trending" },
+  { key: "price_low", label: "Price: Low → High" },
+  { key: "price_high", label: "Price: High → Low" },
+  { key: "newest", label: "Newest" },
+] as const;
+
+type SortKey = (typeof SORTS)[number]["key"];
+
+type Toast = { id: string; title: string; message?: string };
+
+function BrandPill({
+  brand,
+  active,
+  onClick,
+}: {
+  brand: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "px-3 py-2 rounded-full text-sm transition",
+        active
+          ? "bg-foreground text-background"
+          : "bg-muted hover:bg-muted/80 text-foreground"
+      )}
+    >
+      {brand}
+    </button>
+  );
+}
+
+function StatChip({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="font-medium">{value}</span>
+    </div>
+  );
+}
+
+function prettyCategory(c: string) {
+  const map: Record<string, string> = {
+    all: "All",
+    sneakers: "Sneakers",
+    streetwear: "Streetwear",
+    accessories: "Accessories",
+    jewelry: "Jewelry",
+    watches: "Watches",
+    collabs: "Limited / Collabs",
+  };
+  return map[c] || c;
+}
+
+function scoreFor(item: Product, query: string) {
+  if (!query) return 0;
+  const q = query.toLowerCase();
+  const hay = `${item.brand} ${item.title} ${item.category} ${item.tags.join(" ")} ${item.size} ${item.condition}`.toLowerCase();
+
+  const words = q.split(/\s+/).filter(Boolean);
+  let score = 0;
+  for (const w of words) {
+    if (hay.includes(w)) score += 2;
+  }
+  if (hay.includes(q)) score += 3;
+  return score;
+}
+
+function getInitialTheme(): "light" | "dark" {
+  if (typeof document === "undefined") return "light";
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+function applyTheme(t: "light" | "dark") {
+  if (typeof document === "undefined") return;
+  document.documentElement.classList.toggle("dark", t === "dark");
+}
+
+function ProductCard({
+  item,
+  view,
+  onBuy,
+  onQuickView,
+}: {
+  item: Product;
+  view: "grid" | "list";
+  onBuy: (p: Product) => void;
+  onQuickView: (p: Product) => void;
+}) {
+  const profit = item.retail ? item.price - item.retail : null;
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 10 }}
+      transition={{ duration: 0.18 }}
+    >
+      <Card className={cn("overflow-hidden rounded-2xl shadow-sm", view === "list" ? "" : "")}>
+        <div className={cn("flex", view === "list" ? "flex-row" : "flex-col")}>
+          <div className={cn("relative", view === "list" ? "w-44 shrink-0" : "w-full")}>
+            <div
+              className={cn("aspect-[4/3] w-full", view === "list" ? "h-full" : "")}
+              style={{
+                background:
+                  "radial-gradient(1200px 400px at 10% 10%, rgba(255,255,255,0.16), transparent 40%), linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02))",
+              }}
+            />
+            <div className="absolute left-3 top-3 flex flex-wrap gap-2">
+              {item.tags.slice(0, 2).map((t) => {
+                const M = tagMeta(t);
+                const Icon = M.icon;
+                return (
+                  <Badge key={t} variant="secondary" className="gap-1 rounded-full">
+                    <Icon className="h-3.5 w-3.5" />
+                    {M.label}
+                  </Badge>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex-1">
+            <CardHeader className={cn(view === "list" ? "py-4" : "")}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs text-muted-foreground">{item.brand}</div>
+                  <CardTitle className="text-base leading-tight">{item.title}</CardTitle>
+                </div>
+                <Badge className="rounded-full" variant="outline">
+                  {item.condition}
+                </Badge>
+              </div>
+            </CardHeader>
+
+            <CardContent className={cn("pb-5", view === "list" ? "pt-0" : "")}>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatChip label="Size" value={item.size} />
+                <StatChip label="Trend" value={`${item.trend}/10`} />
+                <StatChip label="Category" value={prettyCategory(item.category)} />
+              </div>
+
+              <div className="mt-4 flex items-end justify-between gap-3">
+                <div>
+                  <div className="text-xs text-muted-foreground">Lowest Ask</div>
+                  <div className="text-xl font-semibold">{formatMoney(item.price)}</div>
+                  {profit !== null && (
+                    <div className="text-xs text-muted-foreground">
+                      Est. profit vs retail: <span className="font-medium">{formatMoney(profit)}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex gap-2">
+                  <Button className="rounded-2xl" onClick={() => onBuy(item)}>
+                    Buy
+                  </Button>
+                  <Button variant="secondary" className="rounded-2xl" onClick={() => onQuickView(item)}>
+                    Quick View
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </div>
+        </div>
+      </Card>
+    </motion.div>
+  );
+}
+
+function runSelfTests() {
+  const assert = (cond: unknown, msg: string) => {
+    if (!cond) throw new Error(`Self-test failed: ${msg}`);
+  };
+  assert(prettyCategory("collabs") === "Limited / Collabs", "prettyCategory mapping");
+  assert(scoreFor(PRODUCTS[1], "off-white") > 0, "search scoring should hit keyword");
+  assert(formatMoney(1000).length > 0, "formatMoney basic formatting");
+}
+
+export default function ResaleMarketplace() {
+  const [activeBrand, setActiveBrand] = useState("All");
+  const [collection, setCollection] = useState<CollectionKey>("all");
+  const [query, setQuery] = useState("");
+  const [sortKey, setSortKey] = useState<SortKey>("trending");
+  const [view, setView] = useState<"grid" | "list">("grid");
+
+  const [theme, setTheme] = useState<"light" | "dark">(getInitialTheme);
+
+  // dialogs
+  const [selected, setSelected] = useState<Product | null>(null);
+  const [productDialogMode, setProductDialogMode] = useState<"buy" | "view">("view");
+  const [productDialogOpen, setProductDialogOpen] = useState(false);
+
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [authOpen, setAuthOpen] = useState(false);
+
+  const [listOpen, setListOpen] = useState(false);
+
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
+  const pushToast = (title: string, message?: string) => {
+    const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    setToasts((t) => [...t, { id, title, message }]);
+    window.setTimeout(() => {
+      setToasts((t) => t.filter((x) => x.id !== id));
+    }, 3200);
+  };
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const env = (typeof process !== "undefined" ? (process as any).env?.NODE_ENV : "development") || "development";
+      if (env !== "production") runSelfTests();
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error(e);
+    }
+  }, []);
+
+  const prices = useMemo(() => PRODUCTS.map((p) => p.price), []);
+  const minP = Math.min(...prices);
+  const maxP = Math.max(...prices);
+
+  const [priceRange, setPriceRange] = useState<[number, number]>([
+    minP,
+    Math.min(maxP, minP + Math.round((maxP - minP) * 0.45)),
+  ]);
+
+  const openBuy = (p: Product) => {
+    setSelected(p);
+    setProductDialogMode("buy");
+    setProductDialogOpen(true);
+  };
+
+  const openQuickView = (p: Product) => {
+    setSelected(p);
+    setProductDialogMode("view");
+    setProductDialogOpen(true);
+  };
+
+  const confirmBuy = () => {
+    if (!selected) return;
+    setProductDialogOpen(false);
+    pushToast("Purchase started", `You selected ${selected.brand} • ${selected.title}`);
+  };
+
+  const goDrops = () => {
+    setCollection("collabs");
+    setSortKey("trending");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    pushToast("Showing Collabs", "Filtered to Limited / Collabs.");
+  };
+
+  const openAuth = (mode: "signin" | "signup") => {
+    setAuthMode(mode);
+    setAuthOpen(true);
+  };
+
+  const submitAuth = (mode: "signin" | "signup") => {
+    setAuthOpen(false);
+    pushToast(mode === "signin" ? "Signed in (demo)" : "Account created (demo)", "Connect a real auth backend when ready.");
+  };
+
+  const submitListing = () => {
+    setListOpen(false);
+    pushToast("Listing saved (demo)", "Hook this up to your database to publish live.");
+  };
+
+  const filtered = useMemo(() => {
+    let items: Product[] = [...PRODUCTS];
+
+    if (activeBrand !== "All") items = items.filter((p) => p.brand === activeBrand);
+    if (collection !== "all") items = items.filter((p) => p.category === collection);
+
+    items = items.filter((p) => p.price >= priceRange[0] && p.price <= priceRange[1]);
+
+    if (query.trim()) {
+      const q = query.trim();
+      items = items
+        .map((p) => ({ p, s: scoreFor(p, q) }))
+        .filter((x) => x.s > 0)
+        .sort((a, b) => b.s - a.s)
+        .map((x) => x.p);
+    }
+
+    items.sort((a, b) => {
+      switch (sortKey) {
+        case "price_low":
+          return a.price - b.price;
+        case "price_high":
+          return b.price - a.price;
+        case "newest":
+          return b.id.localeCompare(a.id);
+        case "trending":
+        default:
+          return b.trend - a.trend;
+      }
+    });
+
+    return items;
+  }, [activeBrand, collection, query, sortKey, priceRange]);
+
+  const headline = useMemo(() => {
+    const parts: string[] = [];
+    if (activeBrand !== "All") parts.push(activeBrand);
+    if (collection !== "all") parts.push(prettyCategory(collection));
+    return parts.length ? parts.join(" • ") : "Browse Marketplace";
+  }, [activeBrand, collection]);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Top bar */}
+      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="mx-auto max-w-7xl px-4 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-2xl bg-foreground" />
+              <div>
+                <div className="text-sm font-semibold leading-tight">VaultX CDA</div>
+                <div className="text-xs text-muted-foreground leading-tight">Buy &amp; sell verified hype.</div>
+              </div>
+            </div>
+
+            <div className="hidden md:flex items-center gap-2">
+              <Badge variant="secondary" className="rounded-full gap-1">
+                <ShieldCheck className="h-3.5 w-3.5" /> Verified listings
+              </Badge>
+              <Badge variant="secondary" className="rounded-full gap-1">
+                <Sparkles className="h-3.5 w-3.5" /> Collab drops
+              </Badge>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                className="rounded-2xl gap-2"
+                onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+                aria-label="Toggle light/dark theme"
+              >
+                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {theme === "dark" ? "Light" : "Dark"}
+              </Button>
+              <Button
+                variant="secondary"
+                className="rounded-2xl hidden sm:inline-flex"
+                onClick={() => openAuth("signup")}
+              >
+                Sign up
+              </Button>
+              <Button className="rounded-2xl" onClick={() => openAuth("signin")}>
+                Sign in
+              </Button>
+            </div>
+          </div>
+
+          {/* Search row */}
+          <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-center">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search brands, models, collabs (e.g., 'Off-White', 'Box Logo', 'Royal Oak')"
+                className="pl-9 rounded-2xl"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="secondary" className="rounded-2xl gap-2">
+                    <SlidersHorizontal className="h-4 w-4" />
+                    Sort: {SORTS.find((s) => s.key === sortKey)?.label}
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel>Sort</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {SORTS.map((s) => (
+                    <DropdownMenuItem key={s.key} onClick={() => setSortKey(s.key)}>
+                      {s.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <Button
+                variant="secondary"
+                className="rounded-2xl gap-2"
+                onClick={() => setView((v) => (v === "grid" ? "list" : "grid"))}
+                aria-label="Toggle view"
+              >
+                {view === "grid" ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
+                {view === "grid" ? "List" : "Grid"}
+              </Button>
+            </div>
+          </div>
+
+          {/* Brands */}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <BrandPill brand="All" active={activeBrand === "All"} onClick={() => setActiveBrand("All")} />
+            {BRANDS.map((b) => (
+              <BrandPill key={b} brand={b} active={activeBrand === b} onClick={() => setActiveBrand(b)} />
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {/* Main */}
+      <main className="mx-auto max-w-7xl px-4 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Filters */}
+          <aside className="lg:col-span-3">
+            <Card className="rounded-2xl">
+              <CardHeader>
+                <CardTitle className="text-base">Filters</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div>
+                  <div className="text-sm font-medium">Collection</div>
+                  <div className="mt-2">
+                    <Tabs value={collection} onValueChange={(v) => setCollection(v as CollectionKey)}>
+                      <TabsList className="grid grid-cols-2 rounded-2xl">
+                        {COLLECTIONS.slice(0, 4).map((c) => (
+                          <TabsTrigger key={c.key} value={c.key} className="rounded-2xl">
+                            {c.label}
+                          </TabsTrigger>
+                        ))}
+                      </TabsList>
+                      <div className="mt-2">
+                        <TabsList className="grid grid-cols-3 rounded-2xl">
+                          {COLLECTIONS.slice(4).map((c) => (
+                            <TabsTrigger key={c.key} value={c.key} className="rounded-2xl">
+                              {c.label}
+                            </TabsTrigger>
+                          ))}
+                        </TabsList>
+                      </div>
+                      <TabsContent value={collection} />
+                    </Tabs>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-medium">Price range</div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatMoney(priceRange[0])} – {formatMoney(priceRange[1])}
+                    </div>
+                  </div>
+                  <div className="mt-3">
+                    <Slider
+                      value={priceRange}
+                      onValueChange={(v) => setPriceRange([v[0], v[1]] as [number, number])}
+                      min={minP}
+                      max={maxP}
+                      step={5}
+                      className="py-2"
+                    />
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-2">
+                  <div className="text-sm font-medium">Quick picks</div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      className="rounded-2xl"
+                      onClick={() => {
+                        setCollection("collabs");
+                        setSortKey("trending");
+                        pushToast("Filtered", "Showing Limited / Collabs.");
+                      }}
+                    >
+                      <Sparkles className="h-4 w-4 mr-2" /> Collabs
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="rounded-2xl"
+                      onClick={() => {
+                        setCollection("watches");
+                        setSortKey("price_high");
+                        pushToast("Filtered", "Showing Watches.");
+                      }}
+                    >
+                      <BadgeCheck className="h-4 w-4 mr-2" /> Watches
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="rounded-2xl"
+                      onClick={() => {
+                        setActiveBrand("Chrome Hearts");
+                        setCollection("jewelry");
+                        setSortKey("trending");
+                        pushToast("Filtered", "Chrome Hearts • Jewelry.");
+                      }}
+                    >
+                      <ShieldCheck className="h-4 w-4 mr-2" /> CH Jewelry
+                    </Button>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="rounded-2xl bg-muted p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5">
+                      <ShieldCheck className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold">Verified by default</div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        Build trust with authentication, clear sizing, and condition grading.
+                      </div>
+                      <div className="mt-3 flex gap-2">
+                        <Button variant="secondary" className="rounded-2xl" onClick={() => setListOpen(true)}>
+                          List an item
+                        </Button>
+                        <Button className="rounded-2xl" onClick={goDrops}>
+                          Explore drops
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </aside>
+
+          {/* Results */}
+          <section className="lg:col-span-9">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-semibold tracking-tight">{headline}</h1>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {filtered.length} item{filtered.length === 1 ? "" : "s"} • {prettyCategory(collection)}
+                  {activeBrand !== "All" ? ` • ${activeBrand}` : ""}
+                </p>
+              </div>
+
+              <div className="hidden md:flex items-center gap-2">
+                <Badge variant="secondary" className="rounded-full gap-1">
+                  <Flame className="h-3.5 w-3.5" /> Trending now
+                </Badge>
+                <Badge variant="secondary" className="rounded-full gap-1">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Fast shipping
+                </Badge>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <AnimatePresence mode="popLayout">
+                {filtered.length === 0 ? (
+                  <motion.div
+                    key="empty"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 8 }}
+                  >
+                    <Card className="rounded-2xl">
+                      <CardContent className="py-10">
+                        <div className="text-center">
+                          <div className="text-lg font-semibold">No matches</div>
+                          <div className="text-sm text-muted-foreground mt-2">
+                            Try widening your price range, switching brands, or searching a different keyword.
+                          </div>
+                          <div className="mt-5 flex justify-center gap-2">
+                            <Button
+                              className="rounded-2xl"
+                              onClick={() => {
+                                setQuery("");
+                                setActiveBrand("All");
+                                setCollection("all");
+                                setSortKey("trending");
+                                setPriceRange([
+                                  minP,
+                                  Math.min(maxP, minP + Math.round((maxP - minP) * 0.45)),
+                                ]);
+                                pushToast("Reset", "Filters cleared.");
+                              }}
+                            >
+                              Reset
+                            </Button>
+                            <Button variant="secondary" className="rounded-2xl" onClick={() => setCollection("collabs")}>
+                              Show Collabs
+                            </Button>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="results"
+                    layout
+                    className={cn(
+                      view === "grid"
+                        ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
+                        : "flex flex-col gap-4"
+                    )}
+                  >
+                    {filtered.map((item) => (
+                      <ProductCard
+                        key={item.id}
+                        item={item}
+                        view={view}
+                        onBuy={openBuy}
+                        onQuickView={openQuickView}
+                      />
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <footer className="mt-10">
+              <Card className="rounded-2xl">
+                <CardContent className="py-6">
+                  <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-semibold">Built for fast buying &amp; selling</div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        Clean categories, verified badges, and collab discovery — organized like a pro marketplace.
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button variant="secondary" className="rounded-2xl" onClick={() => setListOpen(true)}>
+                        List an item
+                      </Button>
+                      <Button className="rounded-2xl" onClick={goDrops}>
+                        Explore drops
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </footer>
+          </section>
+        </div>
+      </main>
+
+      {/* Product dialog */}
+      <Dialog open={productDialogOpen} onOpenChange={setProductDialogOpen}>
+        <DialogContent className="rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              {productDialogMode === "buy" ? "Confirm purchase" : "Quick view"}
+            </DialogTitle>
+            <DialogDescription>
+              {selected ? `${selected.brand} • ${selected.title}` : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selected && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="secondary" className="rounded-full">
+                  {prettyCategory(selected.category)}
+                </Badge>
+                <Badge variant="outline" className="rounded-full">
+                  {selected.condition}
+                </Badge>
+                <Badge variant="outline" className="rounded-full">
+                  Size: {selected.size}
+                </Badge>
+              </div>
+
+              <div className="rounded-2xl bg-muted p-4">
+                <div className="text-xs text-muted-foreground">Lowest Ask</div>
+                <div className="text-2xl font-semibold">{formatMoney(selected.price)}</div>
+                <div className="text-xs text-muted-foreground mt-1">Trend score: {selected.trend}/10</div>
+              </div>
+
+              <div className="text-sm text-muted-foreground">
+                Demo behavior: this would open checkout / bids / asks on a real marketplace.
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="secondary" className="rounded-2xl" onClick={() => setProductDialogOpen(false)}>
+              Close
+            </Button>
+            {productDialogMode === "buy" ? (
+              <Button className="rounded-2xl" onClick={confirmBuy}>
+                Continue
+              </Button>
+            ) : (
+              <Button className="rounded-2xl" onClick={() => selected && openBuy(selected)}>
+                Buy
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Auth dialog */}
+      <Dialog open={authOpen} onOpenChange={setAuthOpen}>
+        <DialogContent className="rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>{authMode === "signin" ? "Sign in" : "Create account"}</DialogTitle>
+            <DialogDescription>
+              Demo only — wire this to real authentication later.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" placeholder="you@example.com" className="rounded-2xl" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="password">Password</Label>
+              <Input id="password" type="password" placeholder="••••••••" className="rounded-2xl" />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="secondary" className="rounded-2xl" onClick={() => setAuthOpen(false)}>
+              Cancel
+            </Button>
+            <Button className="rounded-2xl" onClick={() => submitAuth(authMode)}>
+              {authMode === "signin" ? "Sign in" : "Sign up"}
+            </Button>
+          </DialogFooter>
+
+          <div className="mt-3 text-xs text-muted-foreground">
+            {authMode === "signin" ? (
+              <button className="underline" onClick={() => setAuthMode("signup")}>
+                Need an account? Sign up
+              </button>
+            ) : (
+              <button className="underline" onClick={() => setAuthMode("signin")}>
+                Already have an account? Sign in
+              </button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* List item dialog */}
+      <Dialog open={listOpen} onOpenChange={setListOpen}>
+        <DialogContent className="rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>List an item</DialogTitle>
+            <DialogDescription>
+              Demo form — connect to your database to publish listings.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4">
+            <div className="grid gap-2">
+              <Label>Brand</Label>
+              <Input placeholder="e.g., Nike" className="rounded-2xl" />
+            </div>
+            <div className="grid gap-2">
+              <Label>Item name</Label>
+              <Input placeholder="e.g., Air Jordan 1 Retro High OG" className="rounded-2xl" />
+            </div>
+            <div className="grid gap-2">
+              <Label>Size</Label>
+              <Input placeholder="e.g., US 10 / L / 95 cm" className="rounded-2xl" />
+            </div>
+            <div className="grid gap-2">
+              <Label>Notes</Label>
+              <Textarea placeholder="Condition, box included, receipt, etc." className="rounded-2xl" />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="secondary" className="rounded-2xl" onClick={() => setListOpen(false)}>
+              Cancel
+            </Button>
+            <Button className="rounded-2xl" onClick={submitListing}>
+              Save listing
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Toasts */}
+      <div className="fixed bottom-4 right-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2">
+        <AnimatePresence>
+          {toasts.map((t) => (
+            <motion.div
+              key={t.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.2 }}
+            >
+              <div className="rounded-2xl border bg-background p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-semibold">{t.title}</div>
+                    {t.message && <div className="text-xs text-muted-foreground mt-1">{t.message}</div>}
+                  </div>
+                  <button
+                    className="rounded-full p-1 hover:bg-muted"
+                    onClick={() => setToasts((x) => x.filter((z) => z.id !== t.id))}
+                    aria-label="Dismiss"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
